@@ -183,3 +183,28 @@ def test_parse_video_id(env):
     assert p("https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abc") == "dQw4w9WgXcQ"
     assert p("https://youtu.be/dQw4w9WgXcQ") == "dQw4w9WgXcQ"
     assert p("hallo") is None
+
+
+def test_title_only_adoption_when_unique(env):
+    yt = FakeYT([{"item_id": "c1", "video_id": "v9", "title": "Hallelujah", "channel": "Irgendein Cover-Kanal"}])
+    r = run(env, [song("h", "Hallelujah", ["ReStyleHits"])], yt, search=lambda s: pytest.fail("soll uebernehmen"))
+    assert r["adopted"] == 1 and yt.added == []
+
+
+def test_title_only_not_when_ambiguous(env):
+    yt = FakeYT([
+        {"item_id": "c1", "video_id": "v1", "title": "Hallelujah", "channel": "A"},
+        {"item_id": "c2", "video_id": "v2", "title": "Hallelujah", "channel": "B"},
+    ])
+    r = run(env, [song("h", "Hallelujah", ["ReStyleHits"])], yt)
+    assert r["adopted"] == 0 and yt.added == ["vid_h"]
+
+
+def test_artist_match_wins_over_title_only(env):
+    yt = FakeYT([
+        {"item_id": "c1", "video_id": "v1", "title": "Crazy", "channel": "Gnarls Barkley"},
+        {"item_id": "c2", "video_id": "v2", "title": "Crazy", "channel": "ReStyleHits"},
+    ])
+    songs = [song("a", "Crazy", ["Unbekannt"]), song("b", "Crazy", ["ReStyleHits"])]
+    run(env, songs, yt)
+    assert tracks(env)["b"]["yt_item_id"] == "c2"

@@ -77,7 +77,7 @@ def _core_title(title):
     return _norm(t)
 
 
-def adopt_match(track, items):
+def adopt_match(track, items, strict=True):
     """Nur fuer die Erst-Uebernahme bestehender YouTube-Eintraege (z.B. aus SongMirror).
 
     Ein Fehlgriff fuehrt hoechstens dazu, dass ein Titel als vorhanden gilt. Geloescht
@@ -87,6 +87,7 @@ def adopt_match(track, items):
     if len(core) < 2:
         return None
     artists = [_norm(a) for a in json.loads(track["artists"]) if _norm(a)]
+    title_only = []
     for it in items:
         hay_title = _norm(it["title"])
         hay_all = hay_title + _norm(it["channel"])
@@ -96,6 +97,11 @@ def adopt_match(track, items):
             continue
         if any(a in hay_all for a in artists):
             return it
+        if core == it_core:
+            title_only.append(it)
+    if not strict and len(title_only) == 1 and len(core) >= 4:
+        # Kuenstler steht auf YouTube anders (Kanalname, Cover-Kanal). Nur wenn eindeutig.
+        return title_only[0]
     return None
 
 
@@ -226,12 +232,24 @@ def sync_playlist(pid, dry=False, force_removals=False, deps=None, yt=None):
 
         quota_hit = False
         todo = sorted([t for t in tracks if t["on_spotify"] and not t["yt_item_id"]], key=lambda t: t["position"])
-        for t in todo:
-            if not t["video_id"]:
-                it = adopt_match(t, unclaimed())
+        # Bestehende YouTube-Eintraege zuerst uebernehmen: erst Titel + Kuenstler,
+        # danach eindeutiger Titel allein. So entstehen keine Duplikate.
+        for strict in (True, False):
+            for t in todo:
+                if t["yt_item_id"]:
+                    continue
+                if t["video_id"]:
+                    it = next((i for i in unclaimed() if i["video_id"] == t["video_id"]), None)
+                    if it:
+                        claim(t, it, None)
+                    continue
+                it = adopt_match(t, unclaimed(), strict=strict)
                 if it:
                     claim(t, it, "uebernommen")
-                    continue
+        for t in todo:
+            if t["yt_item_id"]:
+                continue
+            if not t["video_id"]:
                 vid = deps.search(songs_by_id[t["spotify_id"]])
                 if not vid:
                     if t["state"] != "nicht_gefunden":
@@ -303,7 +321,9 @@ def sync_playlist(pid, dry=False, force_removals=False, deps=None, yt=None):
 
         extras = [i for i in items if i["item_id"] not in claimed]
         if extras:
-            plan(f"{len(extras)} Eintraege auf YouTube gehoeren zu keinem Spotify-Titel (nur angezeigt).")
+            plan(f"{len(extras)} Eintraege auf YouTube gehoeren zu keinem Spotify-Titel (nur angezeigt, nie automatisch geloescht):")
+            for e in sorted(extras, key=lambda e: e["title"].casefold()):
+                plan(f"  Nur auf YouTube: {e['title']}" + (f"  ({e['channel']})" if e["channel"] else ""))
 
     for t in tracks:
         if not t["on_spotify"] and not t["yt_item_id"]:
