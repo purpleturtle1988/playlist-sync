@@ -294,4 +294,4 @@ def startup():
     with db.tx() as con:  # Status nach einem Neustart aufraeumen
         con.execute("UPDATE tracks SET note = NULL WHERE note = 'Wartet auf YouTube-Quote.' AND yt_item_id IS NOT NULL")
     threading.Thread(target=_scheduler, daemon=True).start()
-    log.info("Playlist-Sync %s bereit, Abgleich taeglich um %s", VERSION, ", ".join(SYNC_TIMES))
+    log.info("Playlist-Sync %s bereit, Abgleich: %s", VERSION, ", ".join(SYNC_TIMES) or "nur per Knopf")

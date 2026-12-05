@@ -10,6 +10,9 @@
 {% if not yt_connected %}
 <div class="banner warn">YouTube ist noch nicht verbunden. <a href="/einstellungen">Jetzt verbinden</a>. Bis dahin werden nur Spotify und die Dateien geprüft.</div>
 {% endif %}
+{% if not sync_times %}
+<div class="banner">Vorschau-Modus: Der tägliche Abgleich ist aus. Es passiert nur etwas, wenn du einen Knopf drückst.</div>
+{% endif %}
 {% if not playlists %}
 <div class="card">Noch keine Playlist eingerichtet. <a href="/einstellungen">Playlist hinzufügen</a></div>
 {% endif %}

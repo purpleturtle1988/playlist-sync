@@ -62,7 +62,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px}
 </header>
 <main>
 {% block body %}{% endblock %}
-<p class="muted small" style="margin-top:30px">Automatischer Abgleich täglich um {{ sync_times }} · Version {{ version }}</p>
+<p class="muted small" style="margin-top:30px">{% if sync_times %}Automatischer Abgleich täglich um {{ sync_times }}{% else %}Automatischer Abgleich ist aus (SYNC_TIMES leer), nur per Knopf{% endif %} · Version {{ version }}</p>
 </main>
 <script>
 // Waehrend ein Abgleich laeuft: Status zeigen und danach die Seite neu laden.
