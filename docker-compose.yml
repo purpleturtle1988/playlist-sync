@@ -1,6 +1,6 @@
 services:
   playlist-sync:
-    image: ghcr.io/purpleturtle1988/playlist-sync:1.0.2
+    image: ghcr.io/purpleturtle1988/playlist-sync:1.0.3
     container_name: playlist-sync
     restart: unless-stopped
     user: "1026:100"

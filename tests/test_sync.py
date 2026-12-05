@@ -208,3 +208,18 @@ def test_artist_match_wins_over_title_only(env):
     songs = [song("a", "Crazy", ["Unbekannt"]), song("b", "Crazy", ["ReStyleHits"])]
     run(env, songs, yt)
     assert tracks(env)["b"]["yt_item_id"] == "c2"
+
+
+def test_adoption_variants(env):
+    yt = FakeYT([
+        {"item_id": "a1", "video_id": "v1", "title": "4x4xU", "channel": "Lainey Wilson"},
+        {"item_id": "a2", "video_id": "v2", "title": "L'italiano", "channel": "Toto Cutugno"},
+        {"item_id": "a3", "video_id": "v3", "title": 'Plan B (aus "Sing meinen Song, Vol. 5")', "channel": "Nemo"},
+    ])
+    songs = [
+        song("x", "4×4×U", ["Lainey Wilson"]),
+        song("y", "L'italiano - Lasciatemi Cantare", ["Toto Cutugno"]),
+        song("z", 'Plan B - aus "Sing meinen Song, Vol. 5"', ["Nemo (CH)"]),
+    ]
+    r = run(env, songs, yt, search=lambda s: pytest.fail("soll uebernehmen"))
+    assert r["adopted"] == 3 and yt.added == []

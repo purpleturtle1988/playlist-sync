@@ -88,7 +88,7 @@ Gehört einer zu einem Spotify-Titel, trag seine Video-ID oben beim Titel ein.</
 <tr><th>Titel auf YouTube</th><th>Kanal</th><th>Video-ID</th><th></th></tr>
 {% for e in extras %}
 <tr>
-  <td><a href="https://music.youtube.com/watch?v={{ e.video_id }}" target="_blank" rel="noopener">{{ e.title }}</a></td>
+  <td><a href="https://music.youtube.com/watch?v={{ e.video_id }}" target="_blank" rel="noopener">{{ e.title }}</a>{% if e.dup %} <span class="chip">Duplikat</span>{% endif %}</td>
   <td class="muted">{{ e.channel }}</td>
   <td><code>{{ e.video_id }}</code></td>
   <td><form method="post" action="/p/{{ p.id }}/extra/remove" class="inline" onsubmit="return confirm('Diesen Eintrag aus der YouTube-Playlist entfernen?')">

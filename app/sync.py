@@ -66,7 +66,8 @@ _SUFFIX = re.compile(
 
 
 def _norm(text):
-    text = unicodedata.normalize("NFKD", text or "").casefold()
+    text = (text or "").replace("×", "x")
+    text = unicodedata.normalize("NFKD", text).casefold()
     return re.sub(r"[^0-9a-zÀ-ɏ]+", "", "".join(c for c in text if not unicodedata.combining(c)))
 
 
@@ -86,18 +87,22 @@ def adopt_match(track, items, strict=True):
     core = _core_title(track["name"])
     if len(core) < 2:
         return None
-    artists = [_norm(a) for a in json.loads(track["artists"]) if _norm(a)]
+    full = _norm(track["name"])
+    head = _core_title(track["name"].split(" - ")[0])  # "L'italiano - Lasciatemi Cantare" -> "L'italiano"
+    artists = [_norm(_BRACKETS.sub(" ", a)) for a in json.loads(track["artists"])]
+    artists = [a for a in artists if a]
     title_only = []
     for it in items:
         hay_title = _norm(it["title"])
         hay_all = hay_title + _norm(it["channel"])
         it_core = _core_title(it["title"])
-        title_ok = core == it_core or (len(core) >= 4 and core in hay_title)
+        title_ok = (core == it_core or full == hay_title or (len(core) >= 4 and core in hay_title)
+                    or (len(head) >= 4 and head == it_core))
         if not title_ok:
             continue
         if any(a in hay_all for a in artists):
             return it
-        if core == it_core:
+        if core == it_core or full == hay_title:
             title_only.append(it)
     if not strict and len(title_only) == 1 and len(core) >= 4:
         # Kuenstler steht auf YouTube anders (Kanalname, Cover-Kanal). Nur wenn eindeutig.
@@ -322,8 +327,12 @@ def sync_playlist(pid, dry=False, force_removals=False, deps=None, yt=None):
         extras = [i for i in items if i["item_id"] not in claimed]
         if extras:
             plan(f"{len(extras)} Eintraege auf YouTube gehoeren zu keinem Spotify-Titel (nur angezeigt, nie automatisch geloescht):")
+            mine = {(i["video_id"]) for i in items if i["item_id"] in claimed}
+            mine_titles = {_norm(i["title"]) for i in items if i["item_id"] in claimed}
             for e in sorted(extras, key=lambda e: e["title"].casefold()):
-                plan(f"  Nur auf YouTube: {e['title']}" + (f"  ({e['channel']})" if e["channel"] else ""))
+                dup = e["video_id"] in mine or _norm(e["title"]) in mine_titles
+                plan(f"  Nur auf YouTube{' (Duplikat)' if dup else ''}: {e['title']}"
+                     + (f"  ({e['channel']})" if e["channel"] else ""))
 
     for t in tracks:
         if not t["on_spotify"] and not t["yt_item_id"]:

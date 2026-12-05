@@ -35,10 +35,19 @@ def _init():
         from spotdl.utils.config import DEFAULT_CONFIG
         from spotdl.utils.spotify import SpotifyClient
 
+        class _Search(YouTubeMusic):
+            # Bei gleich guten Treffern holt spotDL die Aufrufzahlen per yt-dlp.
+            # Das scheitert auf der NAS (Bot-Pruefung). Dann zaehlt nur die Trefferqualitaet.
+            def get_views(self, url):
+                try:
+                    return super().get_views(url) or 0
+                except Exception:
+                    return 0
+
         SpotifyClient.init(
             client_id=DEFAULT_CONFIG["client_id"], client_secret=DEFAULT_CONFIG["client_secret"]
         )
-        _ytm = YouTubeMusic()
+        _ytm = _Search()
         _ready = True
 
 

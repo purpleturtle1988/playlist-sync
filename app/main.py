@@ -116,6 +116,11 @@ def playlist_page(request: Request, pid: int, f: str = "alle"):
         for k, (_, cond) in filters.items()
     }
     extras = db.query("SELECT * FROM extras WHERE playlist_id = ? ORDER BY title", (pid,))
+    mine = db.query("SELECT video_id, yt_title FROM tracks WHERE playlist_id = ? AND yt_item_id IS NOT NULL", (pid,))
+    mine_ids = {m["video_id"] for m in mine}
+    mine_titles = {sync._norm(m["yt_title"]) for m in mine if m["yt_title"]}
+    for e in extras:
+        e["dup"] = e["video_id"] in mine_ids or sync._norm(e["title"]) in mine_titles
     return render(
         request, "playlist.html", p=p, tracks=tracks, f=f, filters=filters, counts=counts,
         extras=extras, preview=previews.get(pid),
