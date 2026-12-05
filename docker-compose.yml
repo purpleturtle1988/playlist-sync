@@ -1,6 +1,6 @@
 services:
   playlist-sync:
-    image: ghcr.io/purpleturtle1988/playlist-sync:1.0.0
+    image: ghcr.io/purpleturtle1988/playlist-sync:1.0.1
     container_name: playlist-sync
     restart: unless-stopped
     user: "1026:100"
@@ -13,6 +13,7 @@ services:
       # OAuth-Client aus dem Google-Projekt songmirror-505420 (Typ "Fernseher und Geraete mit eingeschraenkter Eingabe")
       - GOOGLE_CLIENT_ID=HIER_EINTRAGEN
       - GOOGLE_CLIENT_SECRET=HIER_EINTRAGEN
+      # leer = Vorschau-Modus, nur per Knopf
       - SYNC_TIMES=05:00
       - NTFY_URL=http://192.168.1.37:8840/playlist-sync
       - MAX_REMOVALS=15
