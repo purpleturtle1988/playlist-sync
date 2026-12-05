@@ -1,0 +1,32 @@
+services:
+  playlist-sync:
+    image: ghcr.io/purpleturtle1988/playlist-sync:1.0.0
+    container_name: playlist-sync
+    restart: unless-stopped
+    user: "1026:100"
+    mem_limit: 512m
+    cpu_shares: 384
+    ports:
+      - "9340:8080"
+    environment:
+      - TZ=Europe/Zurich
+      # OAuth-Client aus dem Google-Projekt songmirror-505420 (Typ "Fernseher und Geraete mit eingeschraenkter Eingabe")
+      - GOOGLE_CLIENT_ID=HIER_EINTRAGEN
+      - GOOGLE_CLIENT_SECRET=HIER_EINTRAGEN
+      - SYNC_TIMES=05:00
+      - NTFY_URL=http://192.168.1.37:8840/playlist-sync
+      - MAX_REMOVALS=15
+    volumes:
+      - /volume1/docker/playlist-sync:/data
+      - /volume1/Unterhaltung/Musik/Playlists:/music:ro
+    networks:
+      - nginx-proxy-manager_default
+    labels:
+      - wud.watch=true
+      - wud.tag.include=^\d+\.\d+\.\d+$$
+      - wud.trigger.include=dockercompose.portainer,ntfy.synology
+      - wud.link.template=https://github.com/purpleturtle1988/playlist-sync/releases/tag/v$${major}.$${minor}.$${patch}
+
+networks:
+  nginx-proxy-manager_default:
+    external: true

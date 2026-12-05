@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · Playlist-Sync{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+  <h1>{{ p.name }} <span class="chip">{{ '1:1' if p.mode == 'mirror' else 'nur hinzufügen' }}</span></h1>
+  <div class="row">
+    <form method="post" action="/p/{{ p.id }}/sync" data-run class="inline">
+      <input type="hidden" name="dry" value="1">
+      <button {{ 'disabled' if running.running }}>Vorschau</button>
+    </form>
+    <form method="post" action="/p/{{ p.id }}/sync" data-run class="inline">
+      <button class="primary" {{ 'disabled' if running.running }}>Jetzt abgleichen</button>
+    </form>
+  </div>
+</div>
+<p class="muted small">
+  <a href="{{ p.spotify_url }}" target="_blank" rel="noopener">Spotify</a>
+  {% if p.yt_playlist_id %} · <a href="https://music.youtube.com/playlist?list={{ p.yt_playlist_id }}" target="_blank" rel="noopener">YouTube Music</a>{% endif %}
+  {% if p.local_folder %} · Dateien in <code>{{ p.local_folder }}</code>{% endif %}
+  · zuletzt {{ p.last_sync|ts }}
+</p>
+
+{% if preview %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <b>Vorschau vom {{ preview.ts|ts }}: {{ preview.summary }}</b>
+  </div>
+  {% if preview.plan %}<pre style="margin-top:8px">{{ preview.plan|join('\n') }}</pre>{% else %}<p class="muted">Nichts zu tun.</p>{% endif %}
+  {% if preview.errors %}<pre class="bad" style="margin-top:8px">{{ preview.errors|join('\n') }}</pre>{% endif %}
+</div>
+{% endif %}
+
+<form method="post" action="/p/{{ p.id }}/confirm" data-run id="confirmform" class="inline"></form>
+
+<div class="tabs" style="margin:14px 0">
+{% for key, (label, _) in filters.items() %}
+  <a href="?f={{ key }}" class="{{ 'on' if f == key }}">{{ label }} <span class="muted">{{ counts[key] }}</span></a>
+{% endfor %}
+</div>
+
+{% if f == 'offen' and tracks|selectattr('state','equalto','wartet')|list %}
+<div class="banner warn">
+  Diese Titel sind seit mehreren Läufen nicht mehr auf Spotify und sollen von YouTube entfernt werden.
+  Weil es mehr als sonst sind, wartet die App auf dein OK.
+  <button form="confirmform" class="danger" {{ 'disabled' if running.running }}>Entfernen bestätigen</button>
+</div>
+{% endif %}
+
+<table>
+<tr><th>#</th><th>Titel</th><th>YouTube</th><th>Datei</th><th>Zuordnung ändern</th></tr>
+{% for t in tracks %}
+<tr>
+  <td class="muted">{{ (t.position + 1) if t.on_spotify else '' }}</td>
+  <td><b>{{ t.name }}</b><br><span class="muted small">{{ t.artists|artists }}</span>
+    {% if t.note %}<br><span class="small {{ 'bad' if t.state == 'fehler' else 'warn' }}">{{ t.note }}</span>{% endif %}
+  </td>
+  <td class="small">
+    {% if t.yt_item_id %}
+      <span class="ok">✓</span> <a href="https://music.youtube.com/watch?v={{ t.video_id }}" target="_blank" rel="noopener">{{ t.yt_title or t.video_id }}</a>
+      {% if t.source %}<span class="chip">{{ {'suche':'gefunden','uebernommen':'übernommen','hand':'von Hand'}[t.source] or t.source }}</span>{% endif %}
+    {% elif t.state == 'nicht_gefunden' %}<span class="warn">nicht gefunden</span>
+    {% elif t.state == 'entfernt' %}<span class="muted">entfernt</span>
+    {% elif t.state == 'fehler' %}<span class="bad">Fehler</span>
+    {% elif t.video_id %}<span class="muted">wird hinzugefügt</span> <a href="https://music.youtube.com/watch?v={{ t.video_id }}" target="_blank" rel="noopener">{{ t.video_id }}</a>
+    {% else %}<span class="muted">offen</span>{% endif %}
+  </td>
+  <td>{% if not p.local_folder %}<span class="muted">–</span>{% elif t.local_file %}<span class="ok" title="{{ t.local_file }}">✓</span>{% else %}<span class="muted">fehlt</span>{% endif %}</td>
+  <td>
+    {% if t.on_spotify %}
+    <form method="post" action="/track/{{ t.id }}/map" class="map row">
+      <input name="video" placeholder="Video-ID oder Link" required>
+      <input type="hidden" name="back_to" value="/p/{{ p.id }}?f={{ f }}">
+      <button {{ 'disabled' if running.running }}>Setzen</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="muted">Keine Titel in dieser Ansicht.{% if not p.last_sync %} Starte zuerst einen Abgleich oder eine Vorschau.{% endif %}</td></tr>
+{% endfor %}
+</table>
+
+{% if extras %}
+<h2 id="extras">Nur auf YouTube ({{ extras|length }})</h2>
+<p class="muted small">Diese Einträge stehen in der YouTube-Playlist, gehören aber zu keinem Spotify-Titel. Die App löscht sie nie von selbst.
+Gehört einer zu einem Spotify-Titel, trag seine Video-ID oben beim Titel ein.</p>
+<table>
+<tr><th>Titel auf YouTube</th><th>Kanal</th><th>Video-ID</th><th></th></tr>
+{% for e in extras %}
+<tr>
+  <td><a href="https://music.youtube.com/watch?v={{ e.video_id }}" target="_blank" rel="noopener">{{ e.title }}</a></td>
+  <td class="muted">{{ e.channel }}</td>
+  <td><code>{{ e.video_id }}</code></td>
+  <td><form method="post" action="/p/{{ p.id }}/extra/remove" class="inline" onsubmit="return confirm('Diesen Eintrag aus der YouTube-Playlist entfernen?')">
+    <input type="hidden" name="item" value="{{ e.yt_item_id }}"><button class="danger">Von YouTube entfernen</button></form></td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

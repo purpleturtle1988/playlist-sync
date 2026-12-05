@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Protokoll · Playlist-Sync{% endblock %}
+{% block body %}
+<h1>Protokoll</h1>
+<table>
+<tr><th>Zeit</th><th>Playlist</th><th>Meldung</th></tr>
+{% for r in rows %}
+<tr>
+  <td class="muted small" style="white-space:nowrap">{{ r.ts|ts }}</td>
+  <td class="small">{{ r.pname or '' }}</td>
+  <td class="small {{ 'bad' if r.level == 'error' }}">{{ r.msg }}</td>
+</tr>
+{% else %}
+<tr><td colspan="3" class="muted">Noch keine Einträge.</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

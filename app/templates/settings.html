@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Einstellungen · Playlist-Sync{% endblock %}
+{% block body %}
+<h1>Einstellungen</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">YouTube Music</h2>
+  {% if not has_client %}
+    <p class="bad">GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET fehlen im Compose. Ohne sie geht die Verbindung nicht.</p>
+  {% elif yt_connected %}
+    <p class="ok">Verbunden.</p>
+    {% if yt_error %}<p class="bad small">{{ yt_error }}</p>{% endif %}
+    <form method="post" action="/yt/disconnect" class="inline" onsubmit="return confirm('YouTube-Verbindung trennen?')"><button>Trennen</button></form>
+  {% else %}
+    {% if device and device.status == 'wartet' %}
+      <p>Öffne <a href="{{ device.verification_url }}" target="_blank" rel="noopener">{{ device.verification_url }}</a>,
+      melde dich mit dem Konto an, dem die YouTube-Music-Playlists gehören, und gib diesen Code ein:</p>
+      <p style="font-size:28px;font-weight:700;letter-spacing:2px">{{ device.user_code }}</p>
+      <p class="muted small">Die Seite aktualisiert sich von selbst, sobald es geklappt hat.</p>
+      <script>window.onStatus = s => { if (s.yt_connected || s.device !== 'wartet') location.reload(); };</script>
+    {% else %}
+      {% if device and device.status %}<p class="warn small">Letzter Versuch: {{ device.status }}</p>{% endif %}
+      <form method="post" action="/yt/connect" class="inline"><button class="primary">YouTube verbinden</button></form>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">{{ 'Playlist bearbeiten' if edit else 'Playlist hinzufügen' }}</h2>
+  <form method="post" action="/playlists">
+    {% if edit %}<input type="hidden" name="pid" value="{{ edit.id }}">{% endif %}
+    <label>Name</label>
+    <input name="name" required value="{{ edit.name if edit else '' }}" style="width:100%">
+    <label>Spotify-Playlist-Link</label>
+    <input name="spotify_url" required value="{{ edit.spotify_url if edit else '' }}" placeholder="https://open.spotify.com/playlist/…" style="width:100%">
+    <label>YouTube-Music-Playlist</label>
+    {% if yt_connected %}
+    <select name="yt_playlist" style="width:100%" onchange="document.getElementById('newtitle').style.display = this.value === '__neu__' ? 'block' : 'none'">
+      <option value="">keine (nur Dateien anzeigen)</option>
+      {% for y in yt_playlists %}
+        <option value="{{ y.id }}" {{ 'selected' if edit and edit.yt_playlist_id == y.id }}>{{ y.title }} ({{ y.count }})</option>
+      {% endfor %}
+      {% if edit and edit.yt_playlist_id and not (yt_playlists|selectattr('id','equalto',edit.yt_playlist_id)|list) %}
+        <option value="{{ edit.yt_playlist_id }}" selected>{{ edit.yt_playlist_id }}</option>
+      {% endif %}
+      <option value="__neu__">+ neue Playlist auf YouTube anlegen</option>
+    </select>
+    <input id="newtitle" name="yt_new_title" placeholder="Name der neuen YouTube-Playlist" style="width:100%;margin-top:6px;display:none">
+    {% else %}
+    <input name="yt_playlist" value="{{ edit.yt_playlist_id if edit and edit.yt_playlist_id else '' }}" placeholder="Playlist-ID (PL…), oder leer lassen" style="width:100%">
+    <p class="muted small">Verbinde zuerst YouTube, dann gibt es hier eine Auswahlliste.</p>
+    {% endif %}
+    <label>Modus</label>
+    <select name="mode">
+      <option value="mirror" {{ 'selected' if not edit or edit.mode == 'mirror' }}>1:1 (was auf Spotify verschwindet, verschwindet auch auf YouTube)</option>
+      <option value="append" {{ 'selected' if edit and edit.mode == 'append' }}>nur hinzufügen (nie etwas entfernen)</option>
+    </select>
+    <label>Ordner der Dateien von spotdl-sync (nur Anzeige)</label>
+    <select name="local_folder">
+      <option value="">keiner</option>
+      {% for d in folders %}<option value="{{ d }}" {{ 'selected' if edit and edit.local_folder == d }}>{{ d }}</option>{% endfor %}
+    </select>
+    <label><input type="checkbox" name="enabled" value="1" {{ 'checked' if not edit or edit.enabled }}> im täglichen Abgleich</label>
+    {% if edit %}<p class="warn small">Wenn du den Spotify-Link oder die YouTube-Playlist änderst, beginnt die Zuordnung neu. Auf YouTube wird dabei nichts gelöscht.</p>{% endif %}
+    <div class="row" style="margin-top:12px">
+      <button class="primary">Speichern</button>
+      {% if edit %}<a class="btn" href="/einstellungen">Abbrechen</a>{% endif %}
+    </div>
+  </form>
+</div>
+
+{% if playlists %}
+<h2>Eingerichtete Playlists</h2>
+<table>
+<tr><th>Name</th><th>Modus</th><th>YouTube</th><th>Dateien</th><th></th></tr>
+{% for p in playlists %}
+<tr>
+  <td><a href="/p/{{ p.id }}">{{ p.name }}</a>{% if not p.enabled %} <span class="chip">pausiert</span>{% endif %}</td>
+  <td>{{ '1:1' if p.mode == 'mirror' else 'nur hinzufügen' }}</td>
+  <td class="small">{{ p.yt_playlist_id or '–' }}</td>
+  <td class="small">{{ p.local_folder or '–' }}</td>
+  <td class="row">
+    <a class="btn" href="/einstellungen?edit={{ p.id }}">Bearbeiten</a>
+    <form method="post" action="/p/{{ p.id }}/delete" class="inline" onsubmit="return confirm('Playlist aus der App entfernen? Auf Spotify und YouTube bleibt alles, wie es ist.')"><button class="danger">Entfernen</button></form>
+  </td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

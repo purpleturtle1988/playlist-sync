@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="row" style="justify-content:space-between">
+  <h1>Playlists</h1>
+  <form method="post" action="/sync" data-run class="inline">
+    <button class="primary" {{ 'disabled' if running.running }}>Alle jetzt abgleichen</button>
+  </form>
+</div>
+
+{% if not yt_connected %}
+<div class="banner warn">YouTube ist noch nicht verbunden. <a href="/einstellungen">Jetzt verbinden</a>. Bis dahin werden nur Spotify und die Dateien geprüft.</div>
+{% endif %}
+{% if not playlists %}
+<div class="card">Noch keine Playlist eingerichtet. <a href="/einstellungen">Playlist hinzufügen</a></div>
+{% endif %}
+
+<div class="grid">
+{% for p in playlists %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <a href="/p/{{ p.id }}" style="font-size:17px;font-weight:600;text-decoration:none;color:inherit">{{ p.name }}</a>
+      <span class="chip">{{ '1:1' if p.mode == 'mirror' else 'nur hinzufügen' }}{% if not p.enabled %} · pausiert{% endif %}</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>{{ p.n_spotify }}</b><span>auf Spotify</span></div>
+      <div class="stat"><b class="{{ 'ok' if p.n_yt == p.n_spotify and p.n_spotify }}">{{ p.n_yt if p.yt_playlist_id else '–' }}</b><span>auf YouTube</span></div>
+      <div class="stat"><b>{{ p.n_local if p.local_folder else '–' }}</b><span>als Datei</span></div>
+    </div>
+    {% if p.n_missing or p.n_attention %}
+      <p class="warn small"><a class="warn" href="/p/{{ p.id }}?f=offen">{{ p.n_missing + p.n_attention }} Titel brauchen dich</a></p>
+    {% endif %}
+    {% if p.n_extras %}<p class="muted small">{{ p.n_extras }} Einträge nur auf YouTube</p>{% endif %}
+    <p class="muted small">Zuletzt: {{ p.last_sync|ts }}{% if p.last_status %}<br>{{ p.last_status }}{% endif %}</p>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

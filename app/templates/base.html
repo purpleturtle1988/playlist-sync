@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Playlist-Sync{% endblock %}</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--fg:#1d1d1b;--muted:#6b6b66;--line:#e3e2dd;--accent:#1f7a4d;--warn:#b86e00;--bad:#b3261e;--chip:#efeee9}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--fg:#ecebe6;--muted:#9b9a93;--line:#33322f;--accent:#4fb985;--warn:#e0a040;--bad:#ef6b62;--chip:#2a2a27}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:18px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+header b{font-size:16px}
+header nav a{color:var(--muted);text-decoration:none;margin-right:14px}
+header nav a.on{color:var(--fg);font-weight:600}
+header .right{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+main{max-width:1150px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:4px 0 14px}
+h2{font-size:17px;margin:26px 0 10px}
+a{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--muted);font-size:12px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+button,.btn{font:inherit;font-size:14px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+form.inline{display:inline}
+input,select{font:inherit;font-size:14px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--chip)}
+tr:last-child td{border-bottom:0}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:var(--chip);color:var(--muted)}
+.ok{color:var(--accent)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+.tabs a{margin-right:6px;padding:5px 10px;border-radius:7px;text-decoration:none;color:var(--muted);border:1px solid transparent}
+.tabs a.on{border-color:var(--line);background:var(--card);color:var(--fg)}
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid var(--line);background:var(--card)}
+.banner.warn{border-color:var(--warn)}
+.map input{width:150px}
+pre{white-space:pre-wrap;font-size:13px;margin:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px}
+</style>
+</head>
+<body>
+<header>
+  <b>Playlist-Sync</b>
+  <nav>
+    <a href="/" class="{{ 'on' if request.url.path == '/' or request.url.path.startswith('/p/') }}">Playlists</a>
+    <a href="/einstellungen" class="{{ 'on' if request.url.path == '/einstellungen' }}">Einstellungen</a>
+    <a href="/log" class="{{ 'on' if request.url.path == '/log' }}">Protokoll</a>
+  </nav>
+  <div class="right">
+    <span id="runstate">{% if running.running %}<span class="warn">Abgleich läuft{% if running.current %}: {{ running.current }}{% endif %}</span>{% endif %}</span>
+    <span>YouTube: {% if yt_connected %}<span class="ok">verbunden</span>{% else %}<a href="/einstellungen">nicht verbunden</a>{% endif %}</span>
+  </div>
+</header>
+<main>
+{% block body %}{% endblock %}
+<p class="muted small" style="margin-top:30px">Automatischer Abgleich täglich um {{ sync_times }} · Version {{ version }}</p>
+</main>
+<script>
+// Waehrend ein Abgleich laeuft: Status zeigen und danach die Seite neu laden.
+(function(){
+  let wasRunning = {{ 'true' if running.running else 'false' }};
+  async function tick(){
+    try{
+      const s = await (await fetch('/api/status')).json();
+      const el = document.getElementById('runstate');
+      el.innerHTML = s.running ? '<span class="warn">Abgleich läuft' + (s.current ? ': ' + s.current : '') + '</span>' : '';
+      if (wasRunning && !s.running) { location.reload(); return; }
+      wasRunning = s.running;
+      if (window.onStatus) window.onStatus(s);
+    }catch(e){}
+  }
+  setInterval(tick, 3000);
+  document.querySelectorAll('form[data-run]').forEach(f => f.addEventListener('submit', () => { wasRunning = true; }));
+})();
+</script>
+</body>
+</html>
